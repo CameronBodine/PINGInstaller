@@ -73,6 +73,12 @@ python -m pinginstaller https://github.com/CameronBodine/PINGMapper/blob/main/co
 
 That's it! Your environment is now ready to use.
 
+When installing PINGMapper or RockMapper, PINGInstaller also creates or updates
+the separate `pingwizard` environment and offers to create a shortcut.
+PINGWizard launches each application in its own Conda environment. An existing
+shortcut is replaced only if you confirm. This workflow requires PINGWizard
+version 1.2.0 or later in the 1.x series.
+
 If you want to update the environment, simply re-run the environment installation script with:
 
 ```bash

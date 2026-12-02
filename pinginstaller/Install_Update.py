@@ -1,4 +1,5 @@
 import os, sys
+import json
 import subprocess, re
 import platform
 import time
@@ -127,6 +128,26 @@ def update_pinginstaller():
         print('Continuing anyway...')
 
 
+def ensure_wizard_environment():
+    """Create or update the separate PINGWizard environment."""
+    conda = get_conda_key()
+    info = subprocess.run([conda, 'info', '--json'], check=True,
+                          capture_output=True, text=True)
+    prefixes = json.loads(info.stdout)['envs']
+    matches = [prefix for prefix in prefixes
+               if os.path.basename(os.path.normpath(prefix)).lower() == 'pingwizard']
+    if len(matches) > 1:
+        raise RuntimeError('Multiple pingwizard environments found: {}'.format(', '.join(matches)))
+    if not matches:
+        subprocess.run(
+            [conda, 'create', '-y', '-n', 'pingwizard', '-c', 'conda-forge',
+             'python=3.12', 'pip', 'tk'], check=True)
+    subprocess.run(
+        [conda, 'run', '--no-capture-output', '-n', 'pingwizard',
+         'python', '-m', 'pip', 'install', '--upgrade', 'pingwizard~=1.2'], check=True)
+    return conda
+
+
 def install_update(yml, solver='mamba'):
     """
     Main function to install or update conda environment from yml file.
@@ -208,8 +229,9 @@ def install_update(yml, solver='mamba'):
 
     #################
     # Create Shortcut
-    if env_name == 'ping':
+    if env_name in ('ping', 'rockmapper', 'rockmapper_torch', 'rockmapper_torch_gpu'):
         try:
+            wizard_conda = ensure_wizard_environment()
             if "Windows" in platform.system():
                 ending = '.bat'
             else:
@@ -218,12 +240,15 @@ def install_update(yml, solver='mamba'):
             print('\n\nCreating PINGWizard shortcut at: {}'.format(shortcut))
 
             # subprocess.run('''"{}" run -n {} python -m pingwizard shortcut'''.format(conda_key, env_name), shell=True, check=True)
-            subprocess.run([conda_key, 'run', '-n', env_name, 'python', '-m', 'pingwizard', 'shortcut'], check=True)
+            subprocess.run([wizard_conda, 'run', '--no-capture-output', '-n', 'pingwizard',
+                            'python', '-m', 'pingwizard', 'shortcut'], check=True)
 
-            print('\n\nShortcut created:', shortcut)
-        except subprocess.CalledProcessError as e:
-            print(f'\nWarning: Failed to create shortcut: {e}')
-            print('You can create it manually later by running: python -m pingwizard shortcut')
+            print('\n\nPINGWizard shortcut setup finished.')
+        except (OSError, subprocess.CalledProcessError, ValueError, KeyError) as e:
+            raise RuntimeError(
+                'The utility environment was installed, but PINGWizard setup or shortcut '
+                'creation failed: {}. Rerun the installer after resolving the error.'.format(e)
+            ) from e
 
 
 def fix_ghostvision_cpu():
