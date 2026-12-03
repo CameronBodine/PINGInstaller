@@ -18,6 +18,10 @@ from pinginstaller.utils import (
 )
 
 home_path = os.path.expanduser('~')
+PINGWIZARD_ENV_YML = (
+    'https://raw.githubusercontent.com/CameronBodine/PINGWizard/main/'
+    'pingwizard/conda/pingwizard.yml'
+)
 
 
 def _run_with_cache_recovery(conda_key, args_fmt, yml, env_name):
@@ -128,7 +132,7 @@ def update_pinginstaller():
         print('Continuing anyway...')
 
 
-def ensure_wizard_environment():
+def ensure_wizard_environment(solver='mamba'):
     """Create or update the separate PINGWizard environment."""
     conda = get_conda_key()
     info = subprocess.run([conda, 'info', '--json'], check=True,
@@ -138,13 +142,10 @@ def ensure_wizard_environment():
                if os.path.basename(os.path.normpath(prefix)).lower() == 'pingwizard']
     if len(matches) > 1:
         raise RuntimeError('Multiple pingwizard environments found: {}'.format(', '.join(matches)))
-    if not matches:
-        subprocess.run(
-            [conda, 'create', '-y', '-n', 'pingwizard', '-c', 'conda-forge',
-             'python=3.12', 'pip', 'tk'], check=True)
+    install_update(PINGWIZARD_ENV_YML, solver=solver)
     subprocess.run(
         [conda, 'run', '--no-capture-output', '-n', 'pingwizard',
-         'python', '-m', 'pip', 'install', '--upgrade', 'pingwizard~=1.2'], check=True)
+         'python', '-m', 'pip', 'install', '--upgrade', 'pingwizard'], check=True)
     return conda
 
 
@@ -231,7 +232,7 @@ def install_update(yml, solver='mamba'):
     # Create Shortcut
     if env_name in ('ping', 'rockmapper', 'rockmapper_torch', 'rockmapper_torch_gpu'):
         try:
-            wizard_conda = ensure_wizard_environment()
+            wizard_conda = ensure_wizard_environment(solver=solver_name)
             if "Windows" in platform.system():
                 ending = '.bat'
             else:
